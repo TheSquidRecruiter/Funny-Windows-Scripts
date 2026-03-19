@@ -23,7 +23,7 @@ This repository contains a set of **PowerShell / Windows scripts** designed to:
 Tornado :
 
 ```cmd
-powershell -NoProfile -ExecutionPolicy Bypass -Command "iwr https://raw.githubusercontent.com/TheSquidRecruiter/Funny-Windows-Scripts/Scripts/Tornado.ps1 | iex"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "iwr https://raw.githubusercontent.com/TheSquidRecruiter/Funny-Windows-Scripts/refs/heads/main/Scripts/Tornado.ps1 | iex"
 ```
 
 

@@ -88,15 +88,12 @@ Refresh-Windows
 $N = $saved.Count
 
 if ($N -eq 0) {
-    Write-Host "Aucune fenetre trouvee. Ouvre des applications d'abord." -ForegroundColor Red
+    Write-Host "Wtf, no windows found" -ForegroundColor Red
     Read-Host
     exit
 }
 
 Clear-Host
-Write-Host ""
-Write-Host "  *** TORNADO *** - Ctrl+C pour restaurer" -ForegroundColor Cyan
-Write-Host ""
 
 $FRAME_MS   = 8
 $frame      = 0
@@ -168,12 +165,12 @@ try {
         Start-Sleep -Milliseconds $FRAME_MS
     }
 } finally {
-    Write-Host "`nRestauration..." -ForegroundColor Yellow
+    Write-Host "`nREWINING !!..." -ForegroundColor Yellow
     foreach ($h in @($saved.Keys)) {
         $p = $saved[$h]
         [WinAPI]::SetWindowPos($h, [IntPtr]::Zero,
             $p.X, $p.Y, $p.W, $p.H,
             [WinAPI]::NOZORDER -bor [WinAPI]::NOACT) | Out-Null
     }
-    Write-Host "OK." -ForegroundColor Green
+    Write-Host "IT'S DONE ! OUF !" -ForegroundColor Green
 }

@@ -103,7 +103,7 @@ $easeFrames = 36
 for ($f = 0; $f -lt $easeFrames; $f++) {
     $t = $f / ($easeFrames - 1)
     $e = 1 - [Math]::Pow(1 - $t, 3)
-    $idx = 0
+    $idx = 0    
     foreach ($h in @($saved.Keys)) {
         $p  = $saved[$h]
         $ox = $p.X + $p.W/2 - $CX

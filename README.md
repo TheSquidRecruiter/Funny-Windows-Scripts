@@ -18,22 +18,69 @@ This repository contains a set of **PowerShell / Windows scripts** designed to:
 
 ## 🚀 How to Use
 
-### Run a script directly from CMD
+### Run any script directly from CMD (no installation needed)
 
-Tornado :
+Replace `SCRIPT_NAME.ps1` with the script you want to run:
 
+```cmd
+powershell -NoProfile -ExecutionPolicy Bypass -Command "iwr https://raw.githubusercontent.com/TheSquidRecruiter/Funny-Windows-Scripts/refs/heads/main/Scripts/SCRIPT_NAME.ps1 | iex"
+```
+
+> Press **Ctrl+C** inside the PowerShell window to stop any script and restore your system to normal.
+
+---
+
+## Scripts List
+
+| Script                 | Description                                                                 |
+| ---------------------- | --------------------------------------------------------------------------- |
+| Tornado.ps1            | All open windows spin in an animated vortex around your screen              |
+| SoundBoardChaos.ps1    | Blasts random meme sounds while your windows bounce and shake to the beat   |
+| GhostCursor.ps1        | Your mouse cursor is haunted — it teleports, spins, and flees on its own    |
+| FakeError.ps1          | Floods your screen with fake Windows error dialogs with absurd messages     |
+| ClipboardHijack.ps1    | Every copy-paste gets trolled: word substitutions + random meme replacements|
+| WindowResizeChaos.ps1  | Randomly resizes all windows to ridiculous dimensions (stamps, giants…)     |
+| KeyboardRave.ps1       | CapsLock, NumLock & ScrollLock flash in patterns — your keyboard is a disco |
+| Screamer.ps1           | *(Work in progress)*                                                        |
+
+---
+
+### One-liners per script
+
+**Tornado**
 ```cmd
 powershell -NoProfile -ExecutionPolicy Bypass -Command "iwr https://raw.githubusercontent.com/TheSquidRecruiter/Funny-Windows-Scripts/refs/heads/main/Scripts/Tornado.ps1 | iex"
 ```
 
+**SoundBoardChaos** *(downloads meme sounds from GitHub, then goes wild)*
+```cmd
+powershell -NoProfile -ExecutionPolicy Bypass -Command "iwr https://raw.githubusercontent.com/TheSquidRecruiter/Funny-Windows-Scripts/refs/heads/main/Scripts/SoundBoardChaos.ps1 | iex"
+```
 
-## Scripts List
+**GhostCursor**
+```cmd
+powershell -NoProfile -ExecutionPolicy Bypass -Command "iwr https://raw.githubusercontent.com/TheSquidRecruiter/Funny-Windows-Scripts/refs/heads/main/Scripts/GhostCursor.ps1 | iex"
+```
 
-| Script          | Description                                |
-| --------------- | ------------------------------------------ |
-|     Tornado.ps1 | Chaos mode activated… your windows go wild |
+**FakeError**
+```cmd
+powershell -NoProfile -ExecutionPolicy Bypass -Command "iwr https://raw.githubusercontent.com/TheSquidRecruiter/Funny-Windows-Scripts/refs/heads/main/Scripts/FakeError.ps1 | iex"
+```
 
-*(More coming soon 👀)*
+**ClipboardHijack**
+```cmd
+powershell -NoProfile -ExecutionPolicy Bypass -Command "iwr https://raw.githubusercontent.com/TheSquidRecruiter/Funny-Windows-Scripts/refs/heads/main/Scripts/ClipboardHijack.ps1 | iex"
+```
+
+**WindowResizeChaos**
+```cmd
+powershell -NoProfile -ExecutionPolicy Bypass -Command "iwr https://raw.githubusercontent.com/TheSquidRecruiter/Funny-Windows-Scripts/refs/heads/main/Scripts/WindowResizeChaos.ps1 | iex"
+```
+
+**KeyboardRave**
+```cmd
+powershell -NoProfile -ExecutionPolicy Bypass -Command "iwr https://raw.githubusercontent.com/TheSquidRecruiter/Funny-Windows-Scripts/refs/heads/main/Scripts/KeyboardRave.ps1 | iex"
+```
 
 ---
 

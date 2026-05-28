@@ -28,6 +28,8 @@ public static class WRC {
     [DllImport("kernel32.dll")] public static extern uint GetCurrentProcessId();
     [DllImport("user32.dll")] public static extern int GetSystemMetrics(int n);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vKey);
+    [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
 
     public const uint NOZORDER   = 0x0004;
     public const uint NOACTIVATE = 0x0010;
@@ -57,7 +59,19 @@ public static class WRC {
 $SW = [WRC]::GetSystemMetrics(0)
 $SH = [WRC]::GetSystemMetrics(1)
 
-# ── Capture original window sizes at startup ──────────────────────────────────
+[WRC]::ShowWindow([WRC]::GetConsoleWindow(), 0) | Out-Null
+
+$_kb = ""
+function Test-Azerty {
+    foreach ($v in @(0x41,0x5A,0x45,0x52,0x54,0x59)) {
+        if ([WRC]::GetAsyncKeyState($v) -band 1) {
+            $script:_kb = ($script:_kb + [char]$v)[-6..-1] -join ''
+            if ($script:_kb -eq 'AZERTY') { return $true }
+        }
+    }
+    return $false
+}
+
 $originals = @{}
 
 function Snapshot-Windows {
@@ -75,7 +89,7 @@ function Snapshot-Windows {
     }
 }
 
-# ── Resize a window to a "chaos" dimension ────────────────────────────────────
+
 function Chaos-Resize {
     param([IntPtr]$Handle, [double]$Intensity)
 
@@ -85,28 +99,23 @@ function Chaos-Resize {
 
     switch ($mode) {
         0 {
-            # Tiny stamp
             $w = Get-Random -Minimum 120 -Maximum 280
             $h = Get-Random -Minimum 80  -Maximum 180
         }
         1 {
-            # Tall & skinny
             $w = Get-Random -Minimum 80  -Maximum 200
             $h = Get-Random -Minimum 400 -Maximum ($SH - 50)
         }
         2 {
-            # Wide & flat
             $w = Get-Random -Minimum 600 -Maximum ($SW - 50)
             $h = Get-Random -Minimum 60  -Maximum 140
         }
         3 {
-            # Huge (nearly fullscreen)
             $w = Get-Random -Minimum ([int]($SW * 0.7)) -Maximum ($SW - 10)
             $h = Get-Random -Minimum ([int]($SH * 0.7)) -Maximum ($SH - 40)
         }
     }
 
-    # Keep window on-screen
     $orig = $originals[$Handle]
     $x    = if ($orig) { [Math]::Max(0, [Math]::Min($orig.X, $SW - $w)) } else { 0 }
     $y    = if ($orig) { [Math]::Max(0, [Math]::Min($orig.Y, $SH - $h)) } else { 0 }
@@ -115,27 +124,18 @@ function Chaos-Resize {
         [WRC]::NOZORDER -bor [WRC]::NOACTIVATE) | Out-Null
 }
 
-Clear-Host
-Write-Host ""
-Write-Host "  WINDOW RESIZE CHAOS" -ForegroundColor Yellow
-Write-Host "  Your windows will never be the same size twice." -ForegroundColor DarkYellow
-Write-Host "  Press Ctrl+C to restore everything." -ForegroundColor DarkGray
-Write-Host ""
-
 Snapshot-Windows
-Start-Sleep -Milliseconds 1200
 
 $startTime = [DateTime]::UtcNow
 
 try {
     while ($true) {
+        if (Test-Azerty) { break }
         $elapsed   = ([DateTime]::UtcNow - $startTime).TotalSeconds
         $intensity = [Math]::Min(1.0, $elapsed / 60.0)
 
-        # Snapshot any new windows that appeared
         if ([int]($elapsed * 10) % 30 -eq 0) { Snapshot-Windows }
 
-        # Pick how many windows to resize this round
         $allHandles = @($originals.Keys | Where-Object { [WRC]::IsWindow($_) })
         if ($allHandles.Count -gt 0) {
             $count = [Math]::Max(1, [int][Math]::Ceiling($allHandles.Count * (0.2 + 0.6 * $intensity)))
@@ -145,20 +145,15 @@ try {
             }
         }
 
-        # Interval: starts at 2.5s, shrinks to 0.4s
         $delay = [int](2500 - 2100 * $intensity)
         Start-Sleep -Milliseconds (Get-Random -Minimum ([int]($delay * 0.7)) -Maximum $delay)
     }
 }
 finally {
-    Write-Host ""
-    Write-Host "  Restoring all window sizes..." -ForegroundColor Yellow
     foreach ($h in @($originals.Keys)) {
         if (-not [WRC]::IsWindow($h)) { continue }
         $o = $originals[$h]
         [WRC]::SetWindowPos($h, [IntPtr]::Zero, $o.X, $o.Y, $o.W, $o.H,
             [WRC]::NOZORDER -bor [WRC]::NOACTIVATE) | Out-Null
     }
-    Write-Host "  All windows restored. Your layout lives another day." -ForegroundColor Green
-    Write-Host ""
 }

@@ -1,5 +1,29 @@
 $ErrorActionPreference = 'SilentlyContinue'
 
+if (-not ([System.Management.Automation.PSTypeName]'FakeErrAPI').Type) {
+    Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class FakeErrAPI {
+    [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vKey);
+    [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+}
+"@
+}
+[FakeErrAPI]::ShowWindow([FakeErrAPI]::GetConsoleWindow(), 0) | Out-Null
+
+$_kb = ""
+function Test-Azerty {
+    foreach ($v in @(0x41,0x5A,0x45,0x52,0x54,0x59)) {
+        if ([FakeErrAPI]::GetAsyncKeyState($v) -band 1) {
+            $script:_kb = ($script:_kb + [char]$v)[-6..-1] -join ''
+            if ($script:_kb -eq 'AZERTY') { return $true }
+        }
+    }
+    return $false
+}
+
 $ERROR_MESSAGES = @(
     @{ T = "Critical System Failure";     M = "Your PC has detected a critical failure in module BRAIN.EXE`n`nError code: 0x0000BRUH`n`nPlease restart your life." },
     @{ T = "Windows Defender Alert";      M = "Threat detected: SKILL_ISSUE.exe`n`nThis file is attempting to delete your confidence.`n`nRecommended action: Touch grass." },
@@ -24,7 +48,7 @@ $ERROR_MESSAGES = @(
 )
 
 $trackedProcs = [System.Collections.Generic.List[System.Diagnostics.Process]]::new()
-$MAX_DIALOGS  = 10   # max simultaneous fake dialogs
+$MAX_DIALOGS  = 10
 
 function Spawn-FakeError {
     param([hashtable]$ErrorEntry)
@@ -55,13 +79,6 @@ function Purge-Dead {
     }
 }
 
-Clear-Host
-Write-Host ""
-Write-Host "  FAKE ERROR CHAOS ACTIVATED" -ForegroundColor Red
-Write-Host "  A flood of fake error dialogs is incoming..." -ForegroundColor Yellow
-Write-Host "  Press Ctrl+C to make it stop." -ForegroundColor DarkGray
-Write-Host ""
-Start-Sleep -Milliseconds 1200
 
 $startTime = [DateTime]::UtcNow
 $shuffled  = $ERROR_MESSAGES | Sort-Object { Get-Random }
@@ -69,6 +86,7 @@ $msgIndex  = 0
 
 try {
     while ($true) {
+        if (Test-Azerty) { break }
         $elapsed   = ([DateTime]::UtcNow - $startTime).TotalSeconds
         $intensity = [Math]::Min(1.0, $elapsed / 50.0)
 
@@ -86,13 +104,9 @@ try {
     }
 }
 finally {
-    Write-Host ""
-    Write-Host "  Closing all dialogs..." -ForegroundColor Yellow
     foreach ($p in $trackedProcs) {
         if (-not $p.HasExited) {
             Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
         }
     }
-    Write-Host "  Error chaos contained. No real errors were harmed." -ForegroundColor Green
-    Write-Host ""
 }

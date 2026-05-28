@@ -1,10 +1,5 @@
-# SoundBoardChaos.ps1
-# Plays random meme sounds from the repo while making your windows go absolutely mental.
-# Works both locally AND via: powershell -c "iwr <url> | iex"
-
 $ErrorActionPreference = 'SilentlyContinue'
 
-# ── C# types: window management + MCI audio ──────────────────────────────────
 if (-not ([System.Management.Automation.PSTypeName]'SBC').Type) {
     Add-Type @"
 using System;
@@ -14,7 +9,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 
 public static class SBC {
-    // ── Window API ──────────────────────────────────────────────────────────
+
     public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 
     [StructLayout(LayoutKind.Sequential)]
@@ -57,7 +52,6 @@ public static class SBC {
         return list;
     }
 
-    // ── MCI audio (native Windows MP3 playback, no dependencies) ───────────
     [DllImport("winmm.dll", CharSet = CharSet.Auto)]
     public static extern int mciSendString(string cmd, StringBuilder ret, int retLen, IntPtr cb);
 
@@ -86,7 +80,19 @@ public static class SBC {
 "@
 }
 
-# ── Sound list (hardcoded so the script works via iex without $PSScriptRoot) ─
+[SBC]::ShowWindow([SBC]::GetConsoleWindow(), 0) | Out-Null
+
+$_kb = ""
+function Test-Azerty {
+    foreach ($v in @(0x41,0x5A,0x45,0x52,0x54,0x59)) {
+        if ([SBC]::GetAsyncKeyState($v) -band 1) {
+            $script:_kb = ($script:_kb + [char]$v)[-6..-1] -join ''
+            if ($script:_kb -eq 'AZERTY') { return $true }
+        }
+    }
+    return $false
+}
+
 $SOUNDS = @(
     "67.mp3", "999-social-credit-siren.mp3", "ack.mp3",
     "among-us-role-reveal-sound.mp3", "apple-pay.mp3", "bone-crack.mp3",
@@ -109,11 +115,10 @@ $BASE_URL = "https://raw.githubusercontent.com/TheSquidRecruiter/Funny-Windows-S
 $TEMP_DIR = Join-Path $env:TEMP "SoundBoardChaos"
 if (-not (Test-Path $TEMP_DIR)) { New-Item -ItemType Directory -Path $TEMP_DIR -Force | Out-Null }
 
-# ── Resolve sounds: local repo takes priority, otherwise download ─────────────
-$soundCache = @{}   # soundName -> absolute file path
+
+$soundCache = @{}
 
 function Resolve-LocalSounds {
-    # When run locally, $PSScriptRoot points to Scripts\, so Assets is one level up
     if ($PSScriptRoot) {
         $localDir = Join-Path $PSScriptRoot '..\Assets\SoundBoards'
         if (Test-Path $localDir) {
@@ -139,37 +144,20 @@ function Download-Sound {
 Resolve-LocalSounds
 
 if ($soundCache.Count -lt 5) {
-    Write-Host ""
-    Write-Host "  Downloading chaos sounds from GitHub..." -ForegroundColor Yellow
     $toDownload = $SOUNDS | Sort-Object { Get-Random }
-    $i = 0
     foreach ($s in $toDownload) {
-        $i++
         if (-not $soundCache.ContainsKey($s)) {
-            Write-Host "`r  [$i/$($SOUNDS.Count)] $s..." -NoNewline -ForegroundColor DarkGray
             Download-Sound -Name $s | Out-Null
         }
     }
-    Write-Host "`r  All sounds ready!                                    " -ForegroundColor Green
 }
 
 $availableSounds = @($soundCache.Keys)
-if ($availableSounds.Count -eq 0) {
-    Write-Host "ERROR: Could not load any sounds. Check your internet connection." -ForegroundColor Red
-    exit 1
-}
+if ($availableSounds.Count -eq 0) { exit 1 }
 
-Write-Host ""
-Write-Host "  !! CHAOS MODE ACTIVATED ($($availableSounds.Count) sounds loaded) !!" -ForegroundColor Red
-Write-Host "  Press Ctrl+C to restore sanity." -ForegroundColor DarkGray
-Write-Host ""
-Start-Sleep -Milliseconds 800
-
-# ── Screen metrics ────────────────────────────────────────────────────────────
 $SW = [SBC]::GetSystemMetrics(0)
 $SH = [SBC]::GetSystemMetrics(1)
 
-# ── Window state tracking (spring physics) ────────────────────────────────────
 $windowStates = @{}
 
 function Sync-Windows {
@@ -239,8 +227,7 @@ function Step-Windows {
     }
 }
 
-# ── Sound management ──────────────────────────────────────────────────────────
-# alias -> @{ Started = DateTime }
+
 $activeSounds = @{}
 
 function Play-Sound {
@@ -266,11 +253,9 @@ function Cleanup-Sounds {
     }
 }
 
-# ── Bootstrap: play one sound immediately ────────────────────────────────────
 Sync-Windows
 Play-Sound -Intensity 0.05
 
-# ── Main loop ─────────────────────────────────────────────────────────────────
 $startTime = [DateTime]::UtcNow
 $lastTick  = $startTime
 $T         = 0.0
@@ -278,6 +263,7 @@ $frame     = 0
 
 try {
     while ($true) {
+        if (Test-Azerty) { break }
         $now  = [DateTime]::UtcNow
         $dt   = [Math]::Min(0.1, [Math]::Max(0.001, ($now - $lastTick).TotalSeconds))
         $lastTick = $now
@@ -288,8 +274,7 @@ try {
         if ($frame % 120 -eq 0) { Sync-Windows }
         if ($frame % 30  -eq 0) { Cleanup-Sounds }
 
-        # Spawn rate: starts slow, ramps to ~8 sounds/sec
-        $spawnRate      = 0.5 + (9.0 * [Math]::Pow($intensity, 1.3))   # sounds per second
+        $spawnRate      = 0.5 + (9.0 * [Math]::Pow($intensity, 1.3))
         $maxConcurrent  = 1 + [int][Math]::Floor(10 * [Math]::Pow($intensity, 1.1))
         $expected       = $spawnRate * $dt
         $spawnCount     = [int][Math]::Floor($expected)
@@ -307,10 +292,7 @@ try {
     }
 }
 finally {
-    # Stop all active MCI players
     foreach ($alias in @($activeSounds.Keys)) { [SBC]::CloseMp3($alias) }
-
-    # Restore all windows to their original positions
     foreach ($h in @($windowStates.Keys)) {
         if (-not [SBC]::IsWindow($h)) { continue }
         $s = $windowStates[$h]
@@ -318,6 +300,4 @@ finally {
             [int][Math]::Round($s.BaseX), [int][Math]::Round($s.BaseY), 0, 0,
             [SBC]::NOSIZE -bor [SBC]::NOZORDER -bor [SBC]::NOACTIVATE) | Out-Null
     }
-    Write-Host ""
-    Write-Host "  Chaos contained. Windows restored. You survived!" -ForegroundColor Green
 }

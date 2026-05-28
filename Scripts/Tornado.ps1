@@ -14,6 +14,9 @@ public class WinAPI {
     [DllImport("user32.dll")] public static extern IntPtr GetShellWindow();
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
     [DllImport("kernel32.dll")] public static extern uint GetCurrentProcessId();
+    [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vKey);
+    [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
     public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lp);
 
@@ -58,6 +61,19 @@ $SW = [Screen2]::GetSystemMetrics(0)
 $SH = [Screen2]::GetSystemMetrics(1)
 $CX = $SW / 2.0
 $CY = $SH / 2.0
+
+[WinAPI]::ShowWindow([WinAPI]::GetConsoleWindow(), 0) | Out-Null
+
+$_kb = ""
+function Test-Azerty {
+    foreach ($v in @(0x41,0x5A,0x45,0x52,0x54,0x59)) {
+        if ([WinAPI]::GetAsyncKeyState($v) -band 1) {
+            $script:_kb = ($script:_kb + [char]$v)[-6..-1] -join ''
+            if ($script:_kb -eq 'AZERTY') { return $true }
+        }
+    }
+    return $false
+}
 $PI2 = 2.0 * [Math]::PI
 
 $saved    = @{}
@@ -87,13 +103,7 @@ function Refresh-Windows {
 Refresh-Windows
 $N = $saved.Count
 
-if ($N -eq 0) {
-    Write-Host "Wtf, no windows found" -ForegroundColor Red
-    Read-Host
-    exit
-}
-
-Clear-Host
+if ($N -eq 0) { exit }
 
 $FRAME_MS   = 8
 $frame      = 0
@@ -125,7 +135,7 @@ for ($f = 0; $f -lt $easeFrames; $f++) {
 
 try {
     while ($true) {
-
+        if (Test-Azerty) { break }
         if ($frame % 90 -eq 0) { Refresh-Windows }
 
         $cyclePos  = ($masterAngle % ($PI2 * 6)) / ($PI2 * 6)
@@ -165,12 +175,10 @@ try {
         Start-Sleep -Milliseconds $FRAME_MS
     }
 } finally {
-    Write-Host "`nREWINING !!..." -ForegroundColor Yellow
     foreach ($h in @($saved.Keys)) {
         $p = $saved[$h]
         [WinAPI]::SetWindowPos($h, [IntPtr]::Zero,
             $p.X, $p.Y, $p.W, $p.H,
             [WinAPI]::NOZORDER -bor [WinAPI]::NOACT) | Out-Null
     }
-    Write-Host "IT'S DONE ! OUF !" -ForegroundColor Green
 }

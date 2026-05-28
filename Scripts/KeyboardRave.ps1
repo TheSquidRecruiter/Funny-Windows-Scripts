@@ -8,6 +8,9 @@ using System.Runtime.InteropServices;
 public static class KRave {
     [DllImport("user32.dll")] public static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
     [DllImport("user32.dll")] public static extern short GetKeyState(int nVirtKey);
+    [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vKey);
+    [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
     public const byte  VK_CAPITAL  = 0x14;
     public const byte  VK_NUMLOCK  = 0x90;
@@ -18,13 +21,11 @@ public static class KRave {
         return (GetKeyState((int)vk) & 0x0001) != 0;
     }
 
-    // Sends a key down + up to toggle the LED
     public static void ToggleLED(byte vk) {
         keybd_event(vk, 0x45, 0, UIntPtr.Zero);
         keybd_event(vk, 0x45, KEYEVENTF_KEYUP, UIntPtr.Zero);
     }
 
-    // Force the LED to a specific on/off state
     public static void SetLED(byte vk, bool on) {
         if (GetLED(vk) != on) ToggleLED(vk);
     }
@@ -35,22 +36,26 @@ $initCaps   = [KRave]::GetLED([KRave]::VK_CAPITAL)
 $initNum    = [KRave]::GetLED([KRave]::VK_NUMLOCK)
 $initScroll = [KRave]::GetLED([KRave]::VK_SCROLL)
 
+[KRave]::ShowWindow([KRave]::GetConsoleWindow(), 0) | Out-Null
+
+$_kb = ""
+function Test-Azerty {
+    foreach ($v in @(0x41,0x5A,0x45,0x52,0x54,0x59)) {
+        if ([KRave]::GetAsyncKeyState($v) -band 1) {
+            $script:_kb = ($script:_kb + [char]$v)[-6..-1] -join ''
+            if ($script:_kb -eq 'AZERTY') { return $true }
+        }
+    }
+    return $false
+}
+
 $CAPS   = [KRave]::VK_CAPITAL
 $NUM    = [KRave]::VK_NUMLOCK
 $SCROLL = [KRave]::VK_SCROLL
 
-Clear-Host
-Write-Host ""
-Write-Host "  KEYBOARD RAVE PARTY" -ForegroundColor Cyan
-Write-Host "  CapsLock  NumLock  ScrollLock are now a disco light show." -ForegroundColor DarkCyan
-Write-Host "  Press Ctrl+C to end the rave and restore your key states." -ForegroundColor DarkGray
-Write-Host ""
-Start-Sleep -Milliseconds 1200
-
 $startTime = [DateTime]::UtcNow
 $beat      = 0
 
-# Helper: flash a single key on then off
 function Flash {
     param([byte]$Key, [int]$OnMs = 80, [int]$OffMs = 40)
     [KRave]::SetLED($Key, $true)
@@ -61,10 +66,10 @@ function Flash {
 
 try {
     while ($true) {
+        if (Test-Azerty) { break }
         $elapsed   = ([DateTime]::UtcNow - $startTime).TotalSeconds
         $intensity = [Math]::Min(1.0, $elapsed / 40.0)
 
-        # Speed multiplier: patterns get faster over time
         $speed  = 1.0 + 2.5 * $intensity
         $delay  = [int](80 / $speed)
 
@@ -72,19 +77,16 @@ try {
 
         switch ($pattern) {
             0 {
-                # Sequential disco: CAPS -> NUM -> SCROLL -> repeat
                 foreach ($key in @($CAPS, $NUM, $SCROLL)) {
                     Flash -Key $key -OnMs $delay -OffMs ([int]($delay * 0.5))
                 }
             }
             1 {
-                # Reverse wave
                 foreach ($key in @($SCROLL, $NUM, $CAPS)) {
                     Flash -Key $key -OnMs $delay -OffMs ([int]($delay * 0.5))
                 }
             }
             2 {
-                # All flash together (strobe)
                 $count = 2 + [int](4 * $intensity)
                 for ($i = 0; $i -lt $count; $i++) {
                     [KRave]::SetLED($CAPS, $true); [KRave]::SetLED($NUM, $true); [KRave]::SetLED($SCROLL, $true)
@@ -94,7 +96,6 @@ try {
                 }
             }
             3 {
-                # SOS morse pattern on CapsLock  (... --- ...)
                 $dot  = [int](80  / $speed)
                 $dash = [int](200 / $speed)
                 $gap  = [int](60  / $speed)
@@ -104,7 +105,6 @@ try {
                 }
             }
             4 {
-                # Alternating: CAPS+SCROLL on, NUM off  <->  NUM on, CAPS+SCROLL off
                 $reps = 3 + [int](5 * $intensity)
                 for ($i = 0; $i -lt $reps; $i++) {
                     if ($i % 2 -eq 0) {
@@ -116,7 +116,6 @@ try {
                 }
             }
             5 {
-                # Random single toggle burst
                 $bursts = 4 + [int](8 * $intensity)
                 for ($i = 0; $i -lt $bursts; $i++) {
                     $rndKey = @($CAPS, $NUM, $SCROLL) | Get-Random
@@ -126,18 +125,13 @@ try {
             }
         }
 
-        # Short pause between patterns
         $pause = [int](300 - 250 * $intensity)
         Start-Sleep -Milliseconds (Get-Random -Minimum ([int]($pause * 0.5)) -Maximum $pause)
         $beat++
     }
 }
 finally {
-    # Restore original LED states
     [KRave]::SetLED($CAPS,   $initCaps)
     [KRave]::SetLED($NUM,    $initNum)
     [KRave]::SetLED($SCROLL, $initScroll)
-    Write-Host ""
-    Write-Host "  Rave over. Keyboard LEDs restored. Total beats: $beat" -ForegroundColor Cyan
-    Write-Host ""
 }
